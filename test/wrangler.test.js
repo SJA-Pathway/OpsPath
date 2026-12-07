@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deployChecklist, generateVerifyScript, generateWrangler, validateOptions } from "../lib/wrangler.js";
+import { compatibilityDateWarning, deployChecklist, generateVerifyScript, generateWrangler, todayUTC, validateOptions } from "../lib/wrangler.js";
 
 const base = { name: "orders-api", type: "hybrid", domain: "orders.example.com", compatibilityDate: "2026-05-01", kv: ["CACHE"], d1: ["DB"], r2: [], crons: ["*/30 * * * *"] };
 const parseJsonc = (s) => JSON.parse(s.replace(/^\s*\/\/.*$/gm, ""));
@@ -41,4 +41,21 @@ test("checklist mentions zone and rollback", () => {
   const items = deployChecklist(base).join(" ");
   assert.match(items, /example\.com/);
   assert.match(items, /rollback/);
+});
+
+test("todayUTC uses the UTC date, not the local one", () => {
+  const oneAmInIndia = new Date("2026-12-07T01:00:00+05:30");
+  assert.equal(todayUTC(oneAmInIndia), "2026-12-06");
+});
+
+test("compatibility dates warn only when future or older than 365 days", () => {
+  const now = new Date("2026-12-07T12:00:00Z");
+
+  assert.equal(compatibilityDateWarning("2026-12-07", now), null);
+  assert.equal(compatibilityDateWarning("2025-12-07", now), null);
+  assert.match(compatibilityDateWarning("2026-12-08", now), /future/);
+  assert.match(compatibilityDateWarning("2025-12-06", now), /365 days old/);
+  assert.equal(compatibilityDateWarning("", now), null);
+  assert.equal(compatibilityDateWarning("invalid", now), null);
+  assert.equal(compatibilityDateWarning("2026-02-30", now), null);
 });

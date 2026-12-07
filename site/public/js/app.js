@@ -1,5 +1,5 @@
 import { describeCron, lintCron, nextRuns, parseCron } from "./lib/cron.js";
-import { deployChecklist, generateVerifyScript, generateWrangler, validateOptions } from "./lib/wrangler.js";
+import { compatibilityDateWarning, deployChecklist, generateVerifyScript, generateWrangler, todayUTC, validateOptions } from "./lib/wrangler.js";
 import { lintMigration } from "./lib/migration.js";
 import { errorBudget, formatMinutes, NINES, READINESS, readinessScore } from "./lib/slo.js";
 import { esc, initBoard } from "./board.js";
@@ -64,6 +64,13 @@ function runDeploy() {
   if (file === "config") $("#deploy-body").innerHTML = copyBlock("wrangler.jsonc", generateWrangler(o));
   else if (file === "verify") $("#deploy-body").innerHTML = copyBlock("scripts/verify-local.sh", generateVerifyScript(o)) + `<p class="fine" style="margin-top:12px">Run it with <code>sh scripts/verify-local.sh</code> before every push, or install it as a git pre-push hook.</p>`;
   else $("#deploy-body").innerHTML = `<h4>Deploy checklist</h4><ul class="checklist">${deployChecklist(o).map((i) => `<li class="ok">${esc(i)}</li>`).join("")}</ul>`;
+  const warning = compatibilityDateWarning(o.compatibilityDate);
+  if (warning) {
+    $("#deploy-body").insertAdjacentHTML(
+      "afterbegin",
+      findings([{ level: "warn", message: warning }])
+    );
+  }
 }
 $("#deploy-form").addEventListener("input", runDeploy);
 $("#deploy-form").addEventListener("submit", (e) => e.preventDefault());
@@ -165,4 +172,5 @@ function runSlo() {
 // ------------------------------------------------------- Init
 initBoard({ repo: "https://github.com/SJA-Pathway/OpsPath", site: "opspath.sjapathway.com" });
 $("#sql").value = RISKY;
+$("#deploy-form").elements.compatibilityDate.value = todayUTC();
 runCron(); runDeploy(); runSql(); runSlo();
